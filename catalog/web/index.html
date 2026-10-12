@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>База клиник Казахстана</title>
+<style>
+:root{--bg:#f1f3f4;--panel:#fff;--line:#dadce0;--text:#202124;--muted:#5f6368;--blue:#1a73e8;--blue-bg:#e8f0fe;--hover:#f8f9fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 Roboto,"Segoe UI",Arial,sans-serif}
+header{background:var(--panel);border-bottom:1px solid var(--line);height:48px;display:flex;align-items:center;padding:0 16px;gap:10px;position:sticky;top:0;z-index:5}
+header .logo{width:22px;height:22px;background:var(--blue);border-radius:3px;display:inline-block}
+header a{color:var(--text);text-decoration:none;font-size:15px;font-weight:500}
+header .tag{color:var(--muted);margin-left:auto;font-size:12px}
+main{max-width:1280px;margin:0 auto;padding:12px 16px 40px}
+.crumbs{color:var(--muted);margin:4px 0 8px;font-size:12px}
+.crumbs a{color:var(--blue);text-decoration:none}.crumbs a:hover{text-decoration:underline}.crumbs span.sep{margin:0 6px}
+h1{font-size:20px;font-weight:500;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 12px}
+.kpis{display:flex;gap:12px;margin:0 0 12px;flex-wrap:wrap}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:10px 16px;min-width:150px}
+.kpi b{display:block;font-size:24px;font-weight:400;color:var(--blue)}.kpi span{color:var(--muted);font-size:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;margin-bottom:12px}
+.panel h2{font-size:13px;font-weight:500;margin:0;padding:10px 14px;border-bottom:1px solid var(--line)}
+.panel .body{padding:10px 14px}
+table{border-collapse:collapse;width:100%}
+th{background:#f8f9fa;color:var(--muted);font-weight:500;text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 12px;border-bottom:1px solid #eceff1;vertical-align:top;overflow-wrap:anywhere}
+tbody tr:hover{background:var(--hover)}tr.link{cursor:pointer}
+td.num,th.num{text-align:right;white-space:nowrap}
+a.l{color:var(--blue);text-decoration:none}a.l:hover{text-decoration:underline}
+.bar{height:6px;background:var(--blue-bg);border-radius:2px;min-width:60px}.bar i{display:block;height:100%;background:var(--blue);border-radius:2px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);align-items:center}
+input[type=search],select{border:1px solid var(--line);border-radius:4px;padding:6px 8px;font:inherit;background:#fff;color:var(--text)}
+input[type=search]{flex:1;min-width:220px}select{max-width:210px}
+input:focus,select:focus{outline:2px solid var(--blue-bg);border-color:var(--blue)}
+button{border:1px solid var(--line);background:#fff;border-radius:4px;padding:6px 12px;font:inherit;cursor:pointer;color:var(--blue)}
+button:hover:not(:disabled){background:var(--blue-bg)}button:disabled{color:#9aa0a6;cursor:default}
+.pager{display:flex;gap:8px;align-items:center;padding:10px 14px;color:var(--muted)}.pager .sp{margin-left:auto}
+.nd{color:#9aa0a6}.muted{color:var(--muted)}
+.chip{display:inline-block;background:var(--blue-bg);color:#174ea6;border-radius:3px;padding:1px 6px;font-size:12px}
+.chip.g{background:#f1f3f4;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+dl{display:grid;grid-template-columns:160px 1fr;gap:6px 12px;margin:0}dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere;white-space:pre-line}
+ul.t{margin:0;padding-left:18px}
+details summary{cursor:pointer;color:var(--blue);padding:2px 0}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+.note{padding:8px 14px;color:var(--muted);font-size:12px}
+.tablewrap{overflow-x:auto}
+@media(max-width:700px){dl{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><span class="logo"></span><a href="#/">База клиник Казахстана</a><span class="tag" id="tag"></span></header>
+<main id="app"></main>
+<script src="data.js"></script>
+<script>
+const D = window.CATALOG, C = D.clinics, ND = '<span class="nd">Нет данных</span>';
+const PAGE = 25, ui = {};  // ui[ключ города] — поиск/фильтры/страница сохраняются при возврате из карточки
+const $ = s => document.querySelector(s), app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const val = v => v ? esc(v) : ND;
+const list = a => a.length ? '<ul class="t">' + a.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : ND;
+const enc = encodeURIComponent, REG = '—';
+const regionOf = c => c.region || REG, cityOf = c => c.city || REG;
+const count = (arr, f) => { const m = new Map(); arr.forEach(x => { const k = f(x); m.set(k, (m.get(k) || 0) + 1); }); return m; };
+const byCount = m => [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru'));
+const crumbs = items => '<div class="crumbs">' + items.map((x, i) => (x[1] ? `<a href="${x[1]}">${esc(x[0])}</a>` : esc(x[0]))).join('<span class="sep">›</span>') + '</div>';
+const kpi = (n, l) => `<div class="kpi"><b>${n}</b><span>${l}</span></div>`;
+const plural = (n, a, b, c) => { const m = n % 100, d = n % 10; return (m > 10 && m < 20) ? c : d === 1 ? a : (d > 1 && d < 5) ? b : c; };
+const url = u => /^https?:\/\//i.test(u) ? esc(u) : '#';
+$('#tag').textContent = `Источник: ${D.meta.file}`;
+
+function home() {
+  const rows = byCount(count(C, regionOf)), max = rows[0][1];
+  app.innerHTML = crumbs([['Казахстан']]) + '<h1>База клиник Казахстана</h1>' +
+    '<p class="sub">Внутренний каталог клиник Astana Vision. Данные — из актуального файла Excel.</p>' +
+    '<div class="kpis">' + kpi(C.length, 'клиник в базе') + kpi(rows.length, plural(rows.length, 'регион', 'региона', 'регионов')) +
+    kpi(new Set(C.map(c => regionOf(c) + '|' + cityOf(c))).size, 'населённых пунктов') + kpi(D.meta.doctors, 'врачей в базе') + '</div>' +
+    '<div class="panel"><h2>Регионы</h2><div class="tablewrap"><table><thead><tr><th>Регион</th><th class="num">Клиник</th><th style="width:30%"></th></tr></thead><tbody>' +
+    rows.map(([r, n]) => `<tr class="link" onclick="location.hash='#/r/${enc(r)}'"><td><a class="l" href="#/r/${enc(r)}">${esc(r)}</a></td><td class="num">${n}</td><td><div class="bar"><i style="width:${n / max * 100}%"></i></div></td></tr>`).join('') +
+    '</tbody></table></div></div>';
+}
+
+function region(r) {
+  const cl = C.filter(c => regionOf(c) === r);
+  if (!cl.length) return notFound();
+  const rows = byCount(count(cl, cityOf)), max = rows[0][1];
+  app.innerHTML = crumbs([['Казахстан', '#/'], [r]]) + `<h1>${esc(r)}</h1><p class="sub">Населённые пункты, представленные в базе</p>` +
+    '<div class="kpis">' + kpi(cl.length, 'клиник') + kpi(rows.length, 'населённых пунктов') + '</div>' +
+    '<div class="panel"><h2>Города</h2><div class="tablewrap"><table><thead><tr><th>Город</th><th class="num">Клиник</th><th style="width:30%"></th></tr></thead><tbody>' +
+    rows.map(([t, n]) => `<tr class="link" onclick="location.hash='#/r/${enc(r)}/c/${enc(t)}'"><td><a class="l" href="#/r/${enc(r)}/c/${enc(t)}">${esc(t)}</a></td><td class="num">${n}</td><td><div class="bar"><i style="width:${n / max * 100}%"></i></div></td></tr>`).join('') +
+    '</tbody></table></div></div>';
+}
+
+const FILTERS = [
+  ['type', 'Тип учреждения', c => c.type || 'Нет данных'],
+  ['ortho', 'Ночные линзы', c => c.ortho || 'Нет данных'],
+  ['docs', 'Врачи', c => c.doctors.length ? 'Есть врачи в базе' : 'Нет врачей в базе'],
+  ['status', 'Статус ресерча', c => c.status || 'Нет данных'],
+];
+
+function city(r, t) {
+  const all = C.filter(c => regionOf(c) === r && cityOf(c) === t);
+  if (!all.length) return notFound();
+  const key = r + '|' + t, s = ui[key] ||= {q: '', page: 0, f: {}};
+  app.innerHTML = crumbs([['Казахстан', '#/'], [r, '#/r/' + enc(r)], [t]]) + `<h1>${esc(t)}</h1><p class="sub">${esc(r)}</p>` +
+    '<div class="kpis" id="k"></div><div class="panel"><div class="tools"><input type="search" id="q" placeholder="Поиск по названию, адресу и контактам" value="' + esc(s.q) + '">' +
+    FILTERS.map(([k, label, f]) => {
+      const opts = byCount(count(all, f));
+      return `<select data-f="${k}"><option value="">${label}: все</option>` + opts.map(([v, n]) => `<option value="${esc(v)}"${s.f[k] === v ? ' selected' : ''}>${esc(v.length > 40 ? v.slice(0, 40) + '…' : v)} (${n})</option>`).join('') + '</select>';
+    }).join('') + '<button id="reset">Сбросить</button></div><div id="tbl"></div></div>';
+  const draw = () => {
+    const q = s.q.trim().toLowerCase();
+    const res = all.filter(c => (!q || (c.name + ' ' + c.address + ' ' + c.contacts.join(' ')).toLowerCase().includes(q)) &&
+      FILTERS.every(([k, , f]) => !s.f[k] || f(c) === s.f[k]));
+    const pages = Math.max(1, Math.ceil(res.length / PAGE));
+    s.page = Math.min(s.page, pages - 1);
+    $('#k').innerHTML = kpi(all.length, 'клиник в городе') + kpi(res.length, 'найдено по фильтру') + kpi(all.reduce((a, c) => a + c.doctors.length, 0), 'врачей в базе');
+    const part = res.slice(s.page * PAGE, (s.page + 1) * PAGE);
+    $('#tbl').innerHTML = !res.length ? '<div class="empty">Ничего не найдено. Измените запрос или сбросьте фильтры.</div>' :
+      '<div class="tablewrap"><table><thead><tr><th>Клиника</th><th>Адрес</th><th>Контакты</th><th>Ночные линзы</th><th>Бренд</th><th>Цена</th><th class="num">Врачи</th></tr></thead><tbody>' +
+      part.map(c => `<tr class="link" onclick="location.hash='#/clinic/${c.id}'"><td><a class="l" href="#/clinic/${c.id}">${esc(c.name)}</a><div class="muted">${esc(c.type)}</div></td>` +
+        `<td>${val(c.address)}</td><td>${c.contacts.length ? c.contacts.map(esc).join('<br>') : ND}</td><td>${val(c.ortho)}</td><td>${val(c.brand)}</td>` +
+        `<td style="white-space:pre-line;max-width:240px">${c.price ? esc(c.price.length > 120 ? c.price.slice(0, 120) + '…' : c.price) : ND}</td><td class="num">${c.doctors.length || '<span class="nd">0</span>'}</td></tr>`).join('') +
+      `</tbody></table></div><div class="pager"><span>${s.page * PAGE + 1}–${s.page * PAGE + part.length} из ${res.length}</span><span class="sp"></span>` +
+      `<button id="pv" ${s.page ? '' : 'disabled'}>‹ Назад</button><span>Стр. ${s.page + 1} / ${pages}</span><button id="nx" ${s.page < pages - 1 ? '' : 'disabled'}>Вперёд ›</button></div>`;
+    $('#pv') && ($('#pv').onclick = () => { s.page--; draw(); });
+    $('#nx') && ($('#nx').onclick = () => { s.page++; draw(); });
+  };
+  $('#q').oninput = e => { s.q = e.target.value; s.page = 0; draw(); };
+  document.querySelectorAll('select[data-f]').forEach(el => el.onchange = () => { s.f[el.dataset.f] = el.value; s.page = 0; draw(); });
+  $('#reset').onclick = () => { ui[key] = null; city(r, t); };
+  draw();
+}
+
+function clinic(id) {
+  const c = C.find(x => x.id === +id);
+  if (!c) return notFound();
+  const r = regionOf(c), t = cityOf(c), dl = rows => '<dl>' + rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('') + '</dl>';
+  const dd = c.doctors.length ? '<div class="tablewrap"><table><thead><tr><th>Врач</th><th>Специальность</th><th>Стаж</th><th>Подтверждение</th></tr></thead><tbody>' +
+    c.doctors.map(d => `<tr><td>${esc(d.name)}</td><td>${val(d.spec)}</td><td>${val(d.exp)}</td><td>${d.status ? esc(d.status) : ND}${/^https?:/.test(d.source) ? ` · <a class="l" href="${url(d.source)}" target="_blank" rel="noopener">источник</a>` : ''}</td></tr>`).join('') + '</tbody></table></div>'
+    : '<div class="empty">Врачи этой клиники в базе не указаны</div>';
+  const src = c.sources.length ? `<details><summary>Источники: ${c.sources.length}</summary><ul class="t">` +
+    c.sources.map(s => `<li><a class="l" href="${url(s.url)}" target="_blank" rel="noopener">${esc(s.url)}</a></li>`).join('') + '</ul></details>' : ND;
+  app.innerHTML = crumbs([['Казахстан', '#/'], [r, '#/r/' + enc(r)], [t, `#/r/${enc(r)}/c/${enc(t)}`], [c.name]]) +
+    `<h1>${esc(c.name)}</h1><p class="sub"><a class="l" href="#/r/${enc(r)}/c/${enc(t)}">‹ К списку: ${esc(t)}</a></p>` +
+    '<div class="grid"><div class="panel"><h2>Основная информация</h2><div class="body">' + dl([
+      ['Регион', val(c.region)], ['Город', val(c.city)], ['Адрес', val(c.address)], ['Тип учреждения', val(c.type)],
+      ['Контакты', c.contacts.length ? c.contacts.map(esc).join('\n') : ND]]) + '</div></div>' +
+    '<div class="panel"><h2>Ночные линзы</h2><div class="body">' + dl([
+      ['Сведения', val(c.ortho)], ['Бренд', val(c.brand)], ['Цена', val(c.price)], ['Срок доставки', val(c.delivery)]]) + '</div></div></div>' +
+    `<div class="panel"><h2>Врачи (${c.doctors.length})</h2>${dd}</div>` +
+    '<div class="grid">' + [['Услуги', c.services], ['Диагностика', c.diagnostics], ['Лечение', c.treatment], ['Операции', c.operations]]
+      .map(([h, a]) => `<div class="panel"><h2>${h}</h2><div class="body">${list(a)}</div></div>`).join('') + '</div>' +
+    '<div class="panel"><h2>Информация об исследовании</h2><div class="body">' + dl([
+      ['Статус ресерча', val(c.status)], ['Конфликт данных', val(c.conflict)],
+      ['Офтальмологические сведения', val(c.ophthalmic)], ['Пробелы источников', c.gaps.length ? c.gaps.map(esc).join('\n') : ND], ['Источники', src]]) + '</div></div>';
+}
+
+function notFound() {
+  app.innerHTML = crumbs([['Казахстан', '#/']]) + '<div class="panel"><div class="empty">Страница не найдена. <a class="l" href="#/">На главную</a></div></div>';
+}
+
+function route() {
+  const p = location.hash.slice(1).split('/').slice(1).map(decodeURIComponent);  // '#/r/A/c/B' -> ['r','A','c','B']
+  window.scrollTo(0, 0);
+  if (p[0] === 'r' && p[2] === 'c' && p[3] != null) city(p[1], p[3]);
+  else if (p[0] === 'r' && p[1] != null) region(p[1]);
+  else if (p[0] === 'clinic') clinic(p[1]);
+  else home();
+}
+addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>

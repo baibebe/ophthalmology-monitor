@@ -1,0 +1,18 @@
+# Секреты
+.env
+
+# Рабочие данные и результаты исследований
+new_source/
+data/
+outputs/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Локальные артефакты
+.codex_artifacts/
+
+# Данные каталога клиник
+catalog/web/data.js
