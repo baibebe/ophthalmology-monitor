@@ -1,7 +1,6 @@
 import { normalizeName } from "./normalize";
 import type { Doctor, DoctorProfile } from "./types";
 
-const TITLE_RE = /д\.?\s?м\.?\s?н\.?|к\.?\s?м\.?\s?н\.?|проф(?:ессор)?\.?/gi;
 const uniq = (xs: string[]) => Array.from(new Set(xs.filter(Boolean)));
 
 /** Объединяет строки реестра по нормализованному ФИО; клиники одного врача собираются в places. */
@@ -12,10 +11,9 @@ export function buildProfiles(doctors: Doctor[]): DoctorProfile[] {
     if (!id) continue;
     let p = byId.get(id);
     if (!p) {
-      p = { id, num: 0, name: d.name.replace(TITLE_RE, "").replace(/\s+/g, " ").replace(/^[\s,.]+|[\s,.]+$/g, ""), titles: [], specialties: [], experience: "", places: [] };
+      p = { id, num: 0, name: d.name.trim(), specialties: [], experience: "", places: [] };
       byId.set(id, p);
     }
-    p.titles.push(...(`${d.name} ${d.specialty}`.match(TITLE_RE) ?? []).map((t) => t.trim()));
     p.specialties.push(d.specialty);
     if (d.experience && d.experience.length > p.experience.length) p.experience = d.experience;
     const dup = p.places.some((x) => x.clinicIndex === d.clinicIndex && x.source === d.source);
@@ -27,7 +25,7 @@ export function buildProfiles(doctors: Doctor[]): DoctorProfile[] {
     }
   }
   return Array.from(byId.values())
-    .map((p) => ({ ...p, titles: uniq(p.titles), specialties: uniq(p.specialties) }))
+    .map((p) => ({ ...p, specialties: uniq(p.specialties) }))
     .sort((a, b) => a.name.localeCompare(b.name, "ru"))
     .map((p, num) => ({ ...p, num }));
 }

@@ -24,8 +24,8 @@ export default function DoctorPage() {
 
   const statuses = Array.from(new Set(d.places.map((p) => p.status).filter(Boolean)));
   const info: [string, string][] = [
-    ["Звание", d.titles.join(", ")],
-    ["Специальность", d.specialties.join(", ")],
+    ["Специальность, категория", d.specialties.join("
+")],
     ["Стаж", d.experience],
     ["Актуальность данных", statuses.join("; ")],
     ["Мест работы", String(d.places.length)],
@@ -48,7 +48,7 @@ export default function DoctorPage() {
       <div className="tablebox">
         <table>
           <thead>
-            <tr><th>Клиника</th><th>Адрес</th><th>Специальность</th><th>Стаж</th><th>Подтверждение</th><th>Источник</th></tr>
+            <tr><th>Клиника</th><th>Адрес</th><th>Специальность, категория</th><th>Стаж</th><th>Подтверждение</th><th>Источник</th></tr>
           </thead>
           <tbody>
             {d.places.map((p) => (

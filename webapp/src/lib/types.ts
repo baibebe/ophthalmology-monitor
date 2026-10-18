@@ -51,7 +51,6 @@ export interface DoctorProfile {
   /** Номер в списке: для подсчёта уникальных врачей без раскрытия имён */
   num: number;
   name: string;
-  titles: string[];
   specialties: string[];
   experience: string;
   places: DoctorPlace[];
