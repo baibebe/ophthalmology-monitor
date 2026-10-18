@@ -3,7 +3,7 @@
 
 # Рабочие данные и результаты исследований
 new_source/
-data/
+/data/
 outputs/
 
 # Python
