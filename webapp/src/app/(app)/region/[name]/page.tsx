@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import ClinicsTable from "@/components/ClinicsTable";
 import { TypeDropdown } from "@/components/FilterBar";
 import { downloadExport, useCatalog } from "@/components/useCatalog";
-import { applyFilters } from "@/lib/filters";
+import { applyFilters, NO_LOCATION } from "@/lib/filters";
 
 const decode = (s: string) => {
   try {
@@ -24,7 +24,7 @@ export default function RegionPage() {
   const inRegion = useMemo(() => (data?.clinics ?? []).filter((c) => c.region === region), [data, region]);
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return applyFilters(inRegion, { ...filters, region: "", city: "" }).filter(
+    return applyFilters(inRegion, { ...filters, ...NO_LOCATION }).filter(
       (c) =>
         (!city || c.city === city) &&
         (!needle || c.name.toLowerCase().includes(needle) || c.address.toLowerCase().includes(needle)),

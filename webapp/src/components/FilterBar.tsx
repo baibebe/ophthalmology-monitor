@@ -1,48 +1,30 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { EMPTY_FILTERS, typeOf, type Filters } from "@/lib/filters";
+import { EMPTY_FILTERS, hasLocationFilter, typeOf, type Filters } from "@/lib/filters";
 import type { Clinic } from "@/lib/types";
 
-const uniq = (xs: string[]) => Array.from(new Set(xs.filter(Boolean))).sort((a, b) => a.localeCompare(b, "ru"));
+const byName = (a: string, b: string) => a.localeCompare(b, "ru");
 
-/** Регион + город (город зависит от региона). */
-export function LocationFilter({
-  clinics,
-  value,
-  onChange,
-  showRegion = true,
-}: {
-  clinics: Clinic[];
-  value: Filters;
-  onChange: (f: Filters) => void;
-  showRegion?: boolean;
-}) {
-  const cityPool = value.region ? clinics.filter((c) => c.region === value.region) : clinics;
-  return (
-    <>
-      {showRegion && (
-        <select value={value.region} onChange={(e) => onChange({ ...value, region: e.target.value, city: "" })} aria-label="Регион">
-          <option value="">Регион: все</option>
-          {uniq(clinics.map((c) => c.region)).map((r) => <option key={r}>{r}</option>)}
-        </select>
-      )}
-      <select value={value.city} onChange={(e) => onChange({ ...value, city: e.target.value })} aria-label="Город">
-        <option value="">Город: все</option>
-        {uniq(cityPool.map((c) => c.city)).map((r) => <option key={r}>{r}</option>)}
-      </select>
-    </>
-  );
+function countBy(clinics: Clinic[], key: (c: Clinic) => string) {
+  const counts = new Map<string, number>();
+  for (const c of clinics) {
+    const k = key(c);
+    if (k) counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  return counts;
 }
 
-/** Выпадающий список типов учреждений с чекбоксами. */
-export function TypeDropdown({
-  clinics,
-  value,
+/** Выпадающий список с чекбоксами. `excluded` — снятые значения (пусто = выбраны все). */
+function MultiSelect({
+  label,
+  counts,
+  excluded,
   onChange,
 }: {
-  clinics: Clinic[];
-  value: Filters;
-  onChange: (f: Filters) => void;
+  label: string;
+  counts: Map<string, number>;
+  excluded: string[];
+  onChange: (excluded: string[]) => void;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -60,31 +42,28 @@ export function TypeDropdown({
     };
   }, [open]);
 
-  const counts = new Map<string, number>();
-  for (const c of clinics) counts.set(typeOf(c), (counts.get(typeOf(c)) ?? 0) + 1);
-  const types = Array.from(counts.keys()).sort((a, b) => a.localeCompare(b, "ru"));
-  const off = new Set(value.excludedTypes);
-  const selected = types.length - types.filter((t) => off.has(t)).length;
-
+  const items = Array.from(counts.keys()).sort(byName);
+  const off = new Set(excluded);
+  const selected = items.filter((t) => !off.has(t)).length;
   const toggle = (t: string) => {
     const next = new Set(off);
     if (!next.delete(t)) next.add(t);
-    onChange({ ...value, excludedTypes: Array.from(next) });
+    onChange(Array.from(next));
   };
-  const label = !off.size ? "Тип: все" : selected === 0 ? "Тип: ничего" : `Тип: ${selected} из ${types.length}`;
+  const text = !items.some((t) => off.has(t)) ? `${label}: все` : selected === 0 ? `${label}: ничего` : `${label}: ${selected} из ${items.length}`;
 
   return (
     <div className="dropdown" ref={ref}>
       <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>
-        {label} ▾
+        {text} ▾
       </button>
       {open && (
-        <div className="dropdown-panel" role="group" aria-label="Типы учреждений">
+        <div className="dropdown-panel" role="group" aria-label={label}>
           <div className="dropdown-actions">
-            <button type="button" onClick={() => onChange({ ...value, excludedTypes: [] })}>Все</button>
-            <button type="button" onClick={() => onChange({ ...value, excludedTypes: types })}>Снять все</button>
+            <button type="button" onClick={() => onChange(excluded.filter((e) => !counts.has(e)))}>Все</button>
+            <button type="button" onClick={() => onChange(Array.from(new Set([...excluded, ...items])))}>Снять все</button>
           </div>
-          {types.map((t) => (
+          {items.map((t) => (
             <label key={t} className="dropdown-item">
               <input type="checkbox" checked={!off.has(t)} onChange={() => toggle(t)} />
               <span>{t}</span>
@@ -97,22 +76,37 @@ export function TypeDropdown({
   );
 }
 
-/** Глобальный фильтр главной: регион, город, типы (выпадающий список), ночные линзы. */
-export default function FilterBar({
-  clinics,
-  value,
-  onChange,
-  showRegion = true,
-}: {
+interface Props {
   clinics: Clinic[];
   value: Filters;
   onChange: (f: Filters) => void;
-  showRegion?: boolean;
-}) {
-  const dirty = value.excludedTypes.length > 0 || value.nightLenses || !!value.region || !!value.city;
+}
+
+/** Регион и город (города — только выбранных регионов). */
+export function LocationFilter({ clinics, value, onChange }: Props) {
+  const regions = countBy(clinics, (c) => c.region);
+  const cityPool = clinics.filter((c) => !value.excludedRegions.includes(c.region));
+  return (
+    <>
+      <MultiSelect label="Регион" counts={regions} excluded={value.excludedRegions} onChange={(excludedRegions) => onChange({ ...value, excludedRegions })} />
+      <MultiSelect label="Город" counts={countBy(cityPool, (c) => c.city)} excluded={value.excludedCities} onChange={(excludedCities) => onChange({ ...value, excludedCities })} />
+    </>
+  );
+}
+
+/** Типы учреждений. */
+export function TypeDropdown({ clinics, value, onChange }: Props) {
+  return (
+    <MultiSelect label="Тип" counts={countBy(clinics, typeOf)} excluded={value.excludedTypes} onChange={(excludedTypes) => onChange({ ...value, excludedTypes })} />
+  );
+}
+
+/** Глобальный фильтр главной: регион, город, тип, ночные линзы. */
+export default function FilterBar({ clinics, value, onChange }: Props) {
+  const dirty = value.excludedTypes.length > 0 || value.nightLenses || hasLocationFilter(value);
   return (
     <div className="filters">
-      <LocationFilter clinics={clinics} value={value} onChange={onChange} showRegion={showRegion} />
+      <LocationFilter clinics={clinics} value={value} onChange={onChange} />
       <TypeDropdown clinics={clinics} value={value} onChange={onChange} />
       <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
         <input type="checkbox" checked={value.nightLenses} onChange={(e) => onChange({ ...value, nightLenses: e.target.checked })} />
