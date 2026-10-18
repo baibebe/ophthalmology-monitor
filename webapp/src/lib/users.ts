@@ -19,8 +19,12 @@ function users(): UserRecord[] {
   }
 }
 
-const hashOf = (u?: UserRecord) =>
-  u?.hashB64 ? Buffer.from(u.hashB64, "base64").toString("utf8") : u?.hash;
+// hashB64 может по ошибке содержать «сырой» bcrypt-хеш ($2a$...) — принимаем и его
+const hashOf = (u?: UserRecord) => {
+  const b64 = u?.hashB64?.trim();
+  if (b64) return b64.startsWith("$2") ? b64 : Buffer.from(b64, "base64").toString("utf8");
+  return u?.hash?.trim();
+};
 
 // Фиктивный хеш выравнивает время ответа для несуществующего логина
 const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 10);
