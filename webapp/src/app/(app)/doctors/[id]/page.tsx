@@ -24,8 +24,7 @@ export default function DoctorPage() {
 
   const statuses = Array.from(new Set(d.places.map((p) => p.status).filter(Boolean)));
   const info: [string, string][] = [
-    ["Специальность, категория", d.specialties.join("
-")],
+    ["Специальность, категория", d.specialties.join("; ")],
     ["Стаж", d.experience],
     ["Актуальность данных", statuses.join("; ")],
     ["Мест работы", String(d.places.length)],
