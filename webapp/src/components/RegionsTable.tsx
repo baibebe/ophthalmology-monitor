@@ -54,7 +54,7 @@ export default function RegionsTable({ population, clinics }: { population: Popu
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.region}>
+            <tr key={r.region} className={r.count ? undefined : "zero"}>
               <td><Link href={`/region/${encodeURIComponent(r.region)}`}>{r.region}</Link></td>
               <td>{r.center || "—"}</td>
               <td className="num">{r.centerPopulation ? r.centerPopulation.toLocaleString("ru-RU") : "—"}</td>

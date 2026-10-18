@@ -2,20 +2,26 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { LocationFilter } from "@/components/FilterBar";
 import { downloadExport, useCatalog } from "@/components/useCatalog";
+import { inLocation } from "@/lib/filters";
 import { normalizeName } from "@/lib/normalize";
 
 export default function DoctorsPage() {
-  const { data, error } = useCatalog();
+  const { data, error, filters, setFilters } = useCatalog();
   const router = useRouter();
   const [q, setQ] = useState("");
 
   const list = useMemo(() => {
     const needle = normalizeName(q);
+    const clinicOf = new Map((data?.clinics ?? []).map((c) => [c.index, c]));
+    const located = filters.region || filters.city;
     return (data?.doctors ?? []).filter(
-      (d) => !needle || d.id.includes(needle) || d.places.some((p) => normalizeName(p.clinic).includes(needle)),
+      (d) =>
+        (!located || d.places.some((p) => { const c = clinicOf.get(p.clinicIndex); return !!c && inLocation(c, filters); })) &&
+        (!needle || d.id.includes(needle) || d.places.some((p) => normalizeName(p.clinic).includes(needle))),
     );
-  }, [data, q]);
+  }, [data, q, filters]);
 
   if (error) return <p className="error">{error}</p>;
   if (!data) return <p className="muted">Загрузка…</p>;
@@ -24,6 +30,10 @@ export default function DoctorsPage() {
     <>
       <div className="filters">
         <input type="search" placeholder="Поиск по ФИО врача или названию клиники" value={q} onChange={(e) => setQ(e.target.value)} />
+        <LocationFilter clinics={data.clinics} value={filters} onChange={setFilters} />
+        {(filters.region || filters.city) && (
+          <button onClick={() => setFilters({ ...filters, region: "", city: "" })}>Сбросить</button>
+        )}
         <button onClick={() => downloadExport("doctors")}>Экспорт CSV</button>
         <span className="muted" style={{ alignSelf: "center" }}>Врачей: {list.length}</span>
       </div>
