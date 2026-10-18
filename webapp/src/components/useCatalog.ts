@@ -1,19 +1,31 @@
 "use client";
-import { useEffect, useState } from "react";
+import { createContext, createElement, useContext, useEffect, useState, type ReactNode } from "react";
 import { fetchJson } from "@/lib/http";
-import type { Clinic, Doctor, PopulationRow, Role } from "@/lib/types";
+import { EMPTY_FILTERS, type Filters } from "@/lib/filters";
+import type { Clinic, DoctorProfile, PopulationRow, Role } from "@/lib/types";
 
 export interface CatalogData {
   role: Role;
-  stats: { clinics: number; regions: number; cities: number; doctors: number };
   clinics: Clinic[];
-  doctors: Doctor[];
+  doctors: DoctorProfile[];
   population: PopulationRow[];
+  /** clinicIndex -> номера уникальных врачей */
+  clinicDoctors: Record<string, number[]>;
 }
 
-export function useCatalog() {
+interface Ctx {
+  data: CatalogData | null;
+  error: string;
+  filters: Filters;
+  setFilters: (f: Filters) => void;
+}
+const CatalogContext = createContext<Ctx | null>(null);
+
+/** Загружает каталог один раз и хранит глобальный фильтр между страницами. */
+export function CatalogProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<CatalogData | null>(null);
   const [error, setError] = useState("");
+  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
 
   useEffect(() => {
     fetchJson<CatalogData>("/api/data")
@@ -21,7 +33,13 @@ export function useCatalog() {
       .catch((e: Error) => setError(e.message || "Не удалось загрузить данные"));
   }, []);
 
-  return { data, error };
+  return createElement(CatalogContext.Provider, { value: { data, error, filters, setFilters } }, children);
+}
+
+export function useCatalog() {
+  const ctx = useContext(CatalogContext);
+  if (!ctx) throw new Error("useCatalog вне CatalogProvider");
+  return ctx;
 }
 
 export async function downloadExport(scope: "clinics" | "doctors", ids?: string[]) {

@@ -1,11 +1,13 @@
+import type { Stats } from "@/lib/stats";
+
 const LABELS = [
-  ["clinics", "Клиник в базе"],
+  ["clinics", "Клиник"],
   ["regions", "Регионов"],
   ["cities", "Населённых пунктов"],
-  ["doctors", "Врачей в базе"],
+  ["doctors", "Врачей"],
 ] as const;
 
-export default function StatCards({ stats }: { stats: Record<(typeof LABELS)[number][0], number> }) {
+export default function StatCards({ stats }: { stats: Stats }) {
   return (
     <div className="cards">
       {LABELS.map(([key, label]) => (

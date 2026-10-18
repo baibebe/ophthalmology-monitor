@@ -32,6 +32,31 @@ export interface Doctor {
   source: string;
 }
 
+/** Место работы врача: одна строка реестра «Врачи». */
+export interface DoctorPlace {
+  clinicIndex: string;
+  clinic: string;
+  city: string;
+  address: string;
+  specialty: string;
+  experience: string;
+  status: string;
+  source: string;
+}
+
+/** Врач, объединённый по нормализованному ФИО со всеми клиниками. */
+export interface DoctorProfile {
+  /** Нормализованное ФИО — идентификатор в URL */
+  id: string;
+  /** Номер в списке: для подсчёта уникальных врачей без раскрытия имён */
+  num: number;
+  name: string;
+  titles: string[];
+  specialties: string[];
+  experience: string;
+  places: DoctorPlace[];
+}
+
 export interface PopulationRow {
   region: string;
   population: number;

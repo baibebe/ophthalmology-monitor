@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import NavBar from "@/components/NavBar";
+import { CatalogProvider } from "@/components/useCatalog";
 import { getSession } from "@/lib/server-session";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -8,7 +9,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <>
       <NavBar session={session} />
-      <main className="wrap">{children}</main>
+      <main className="wrap">
+        <CatalogProvider>{children}</CatalogProvider>
+      </main>
     </>
   );
 }

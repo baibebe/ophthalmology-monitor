@@ -1,16 +1,20 @@
 "use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { downloadExport, useCatalog } from "@/components/useCatalog";
 import { normalizeName } from "@/lib/normalize";
 
 export default function DoctorsPage() {
   const { data, error } = useCatalog();
+  const router = useRouter();
   const [q, setQ] = useState("");
-  const [view, setView] = useState<"cards" | "table">("cards");
 
   const list = useMemo(() => {
     const needle = normalizeName(q);
-    return (data?.doctors ?? []).filter((d) => !needle || normalizeName(d.name).includes(needle));
+    return (data?.doctors ?? []).filter(
+      (d) => !needle || d.id.includes(needle) || d.places.some((p) => normalizeName(p.clinic).includes(needle)),
+    );
   }, [data, q]);
 
   if (error) return <p className="error">{error}</p>;
@@ -19,44 +23,35 @@ export default function DoctorsPage() {
   return (
     <>
       <div className="filters">
-        <input type="search" placeholder="Поиск по ФИО" value={q} onChange={(e) => setQ(e.target.value)} />
-        <div className="tabs" style={{ margin: 0 }}>
-          <button aria-pressed={view === "cards"} onClick={() => setView("cards")}>Карточки</button>
-          <button aria-pressed={view === "table"} onClick={() => setView("table")}>Таблица</button>
-        </div>
+        <input type="search" placeholder="Поиск по ФИО врача или названию клиники" value={q} onChange={(e) => setQ(e.target.value)} />
         <button onClick={() => downloadExport("doctors")}>Экспорт CSV</button>
-        <span className="muted" style={{ alignSelf: "center" }}>Записей: {list.length}</span>
+        <span className="muted" style={{ alignSelf: "center" }}>Врачей: {list.length}</span>
       </div>
-
-      {view === "cards" ? (
-        <div className="grid">
-          {list.map((d, i) => (
-            <div className="card" key={`${d.clinicIndex}-${d.name}-${i}`}>
-              <strong>{d.name}</strong>
-              <div>{d.specialty}</div>
-              <div className="muted">{d.clinic}, {d.city}</div>
-              <div className="muted">Стаж: {d.experience || "—"}</div>
-              <span className="badge">{d.status || "не указан"}</span>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="tablebox">
-          <table>
-            <thead>
-              <tr><th>Врач</th><th>Специальность</th><th>Стаж</th><th>Клиника</th><th>Город</th><th>Статус</th></tr>
-            </thead>
-            <tbody>
-              {list.map((d, i) => (
-                <tr key={`${d.clinicIndex}-${d.name}-${i}`}>
-                  <td>{d.name}</td><td>{d.specialty}</td><td>{d.experience}</td>
-                  <td>{d.clinic}</td><td>{d.city}</td><td>{d.status}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <div className="tablebox">
+        <table>
+          <thead>
+            <tr><th>Врач</th><th>Специальность</th><th>Стаж</th><th>Клиники</th></tr>
+          </thead>
+          <tbody>
+            {list.map((d) => (
+              <tr key={d.id} className="link" onClick={() => router.push(`/doctors/${encodeURIComponent(d.id)}`)}>
+                <td><Link href={`/doctors/${encodeURIComponent(d.id)}`}><strong>{d.name}</strong></Link></td>
+                <td>{d.specialties.join(", ") || "—"}</td>
+                <td>{d.experience || "—"}</td>
+                <td onClick={(e) => e.stopPropagation()}>
+                  {d.places.map((p) => (
+                    <div key={`${p.clinicIndex}-${p.source}`}>
+                      <Link href={`/clinics/${encodeURIComponent(p.clinicIndex)}`}>{p.clinic}</Link>
+                      {p.city && <span className="muted">, {p.city}</span>}
+                    </div>
+                  ))}
+                </td>
+              </tr>
+            ))}
+            {!list.length && <tr><td colSpan={4} className="muted">Ничего не найдено</td></tr>}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }

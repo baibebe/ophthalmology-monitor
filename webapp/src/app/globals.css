@@ -36,3 +36,15 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .error { color: var(--bad); }
 .login { max-width: 340px; margin: 12vh auto; display: grid; gap: 10px; }
 h2 { margin: 24px 0 8px; font-size: 16px; }
+.filterbox { display: grid; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 16px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; gap: 6px; align-items: center; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; user-select: none; opacity: .6; }
+.chip.on { opacity: 1; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.chip input { margin: 0; }
+th.sortable { cursor: pointer; user-select: none; }
+tr.link { cursor: pointer; }
+tr.link:hover td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+dl.info { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+dl.info dt { color: var(--muted); }
+dl.info dd { margin: 0; white-space: pre-wrap; }
+.crumbs { margin-bottom: 12px; }

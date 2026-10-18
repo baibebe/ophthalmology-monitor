@@ -1,41 +1,26 @@
 "use client";
-import { useMemo, useState } from "react";
-import ClinicsTable from "@/components/ClinicsTable";
-import FilterBar, { EMPTY_FILTERS, Filters, applyFilters } from "@/components/FilterBar";
+import { useMemo } from "react";
+import FilterBar from "@/components/FilterBar";
 import RegionsTable from "@/components/RegionsTable";
 import StatCards from "@/components/StatCards";
-import { downloadExport, useCatalog } from "@/components/useCatalog";
+import { useCatalog } from "@/components/useCatalog";
+import { applyFilters } from "@/lib/filters";
+import { computeStats } from "@/lib/stats";
 
-export default function CatalogPage() {
-  const { data, error } = useCatalog();
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+export default function OverviewPage() {
+  const { data, error, filters, setFilters } = useCatalog();
   const filtered = useMemo(() => (data ? applyFilters(data.clinics, filters) : []), [data, filters]);
+  const stats = useMemo(() => (data ? computeStats(filtered, data.clinicDoctors) : null), [data, filtered]);
 
   if (error) return <p className="error">{error}</p>;
-  if (!data) return <p className="muted">Загрузка…</p>;
-  const executive = data.role !== "user";
+  if (!data || !stats) return <p className="muted">Загрузка…</p>;
 
   return (
     <>
-      <StatCards stats={data.stats} />
+      <StatCards stats={stats} />
       <FilterBar clinics={data.clinics} value={filters} onChange={setFilters} />
-      <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 8 }}>
-        <span className="muted">Найдено: {filtered.length}</span>
-        {executive && (
-          <button onClick={() => downloadExport("clinics", filtered.map((c) => c.index))}>Экспорт CSV</button>
-        )}
-      </div>
-      <div className={executive ? "layout" : undefined}>
-        {executive && (
-          <RegionsTable
-            population={data.population}
-            clinics={data.clinics}
-            selected={filters.region}
-            onSelect={(region) => setFilters({ ...filters, region, city: "" })}
-          />
-        )}
-        <ClinicsTable clinics={filtered} />
-      </div>
+      <h2 style={{ marginTop: 0 }}>Регионы</h2>
+      <RegionsTable population={data.population} clinics={filtered} />
     </>
   );
 }

@@ -7,7 +7,7 @@ export default function NavBar({ session }: { session: Session }) {
   return (
     <header className="nav">
       <strong>Каталог офтальмологии</strong>
-      <Link href="/">Клиники</Link>
+      <Link href="/">Обзор</Link>
       {hasRole(session.role, "executive") && <Link href="/doctors">Реестр врачей</Link>}
       {hasRole(session.role, "admin") && <Link href="/admin">Data Quality</Link>}
       <span className="grow" />
