@@ -2,13 +2,20 @@ import Link from "next/link";
 import { nightLensLabel, typeOf } from "@/lib/filters";
 import type { Clinic } from "@/lib/types";
 
-export default function ClinicsTable({ clinics }: { clinics: Clinic[] }) {
+/** `clinicDoctors` — индекс клиники → уникальные врачи (из /api/data). */
+export default function ClinicsTable({
+  clinics,
+  clinicDoctors,
+}: {
+  clinics: Clinic[];
+  clinicDoctors: Record<string, number[]>;
+}) {
   return (
     <div className="tablebox">
       <table>
         <thead>
           <tr>
-            <th>Клиника</th><th>Адрес</th><th>Контакты</th><th>Ночные линзы</th>
+            <th>Клиника</th><th>Адрес</th><th>Контакты</th><th className="num">Врачей</th><th>Ночные линзы</th>
           </tr>
         </thead>
         <tbody>
@@ -20,11 +27,12 @@ export default function ClinicsTable({ clinics }: { clinics: Clinic[] }) {
               </td>
               <td>{c.address || "—"}</td>
               <td>{c.contacts || "—"}</td>
+              <td className="num">{clinicDoctors[c.index]?.length || "—"}</td>
               <td>{nightLensLabel(c)}</td>
             </tr>
           ))}
           {!clinics.length && (
-            <tr><td colSpan={4} className="muted">Ничего не найдено</td></tr>
+            <tr><td colSpan={5} className="muted">Ничего не найдено</td></tr>
           )}
         </tbody>
       </table>

@@ -55,7 +55,7 @@ export default function RegionPage() {
         <span className="muted" style={{ alignSelf: "center" }}>Найдено: {filtered.length}</span>
         {executive && <button onClick={() => downloadExport("clinics", filtered.map((c) => c.index))}>Экспорт CSV</button>}
       </div>
-      <ClinicsTable clinics={filtered} />
+      <ClinicsTable clinics={filtered} clinicDoctors={data.clinicDoctors} />
     </>
   );
 }
