@@ -1,6 +1,7 @@
 import "server-only";
 import { readSheet } from "./sheets";
 import { isExcluded, parseNumber } from "./normalize";
+import { findUrl, resolveStatus, safeUrl } from "./services";
 import type { Clinic, Dataset, Doctor, PopulationRow } from "./types";
 
 const TTL_MS = 60_000;
@@ -30,6 +31,14 @@ const toClinic = (r: Row): Clinic => ({
   nightLensPrice: pick(r, "Цена ночных линз"),
   delivery: pick(r, "Срок доставки"),
   comment: pick(r, "Коментарий", "Комментарий"),
+  instagram:
+    safeUrl(pick(r, "Instagram", "Инстаграм"), "instagram") ||
+    findUrl(`${pick(r, "Контакты")} ${pick(r, "Коментарий", "Комментарий")}`, "instagram"),
+  gis:
+    safeUrl(pick(r, "2GIS", "2ГИС", "2gis"), "2gis") ||
+    findUrl(`${pick(r, "Контакты")} ${pick(r, "Коментарий", "Комментарий")}`, "2gis"),
+  lkz: resolveStatus(pick(r, "ЛКЗ"), "lkz", pick(r, "Услуги"), pick(r, "Лечение"), pick(r, "Операции")),
+  cataract: resolveStatus(pick(r, "Катаракта"), "cataract", pick(r, "Услуги"), pick(r, "Лечение"), pick(r, "Операции")),
 });
 
 const toDoctor = (r: Row): Doctor => ({

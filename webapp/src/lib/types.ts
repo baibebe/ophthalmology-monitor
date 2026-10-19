@@ -18,6 +18,13 @@ export interface Clinic {
   nightLensPrice: string;
   delivery: string;
   comment: string;
+  /** Ссылка на Instagram клиники (проверенный http(s), иначе пусто). */
+  instagram: string;
+  /** Ссылка на карточку в 2GIS. */
+  gis: string;
+  /** «Да» / «Нет» / «» (нет данных) */
+  lkz: string;
+  cataract: string;
 }
 
 export interface Doctor {

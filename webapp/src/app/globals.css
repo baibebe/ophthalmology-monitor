@@ -52,3 +52,8 @@ dl.info { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; 
 dl.info dt { color: var(--muted); }
 dl.info dd { margin: 0; white-space: pre-wrap; }
 .crumbs { margin-bottom: 12px; }
+
+.social { display: inline-flex; gap: 6px; }
+.social-btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); }
+.social-btn:hover { border-color: var(--accent); color: var(--accent); }
+.social-btn.ig:hover { color: #c13584; border-color: #c13584; }

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import ClinicsTable from "@/components/ClinicsTable";
-import { TypeDropdown } from "@/components/FilterBar";
+import { ServiceChecks, TypeDropdown } from "@/components/FilterBar";
 import { downloadExport, useCatalog } from "@/components/useCatalog";
 import { applyFilters, NO_LOCATION } from "@/lib/filters";
 
@@ -44,10 +44,7 @@ export default function RegionPage() {
       <div className="filters">
         <input type="search" placeholder="Поиск по названию или адресу" value={q} onChange={(e) => setQ(e.target.value)} />
         <TypeDropdown clinics={inRegion} value={filters} onChange={setFilters} />
-        <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <input type="checkbox" checked={filters.nightLenses} onChange={(e) => setFilters({ ...filters, nightLenses: e.target.checked })} />
-          Ночные линзы
-        </label>
+        <ServiceChecks value={filters} onChange={setFilters} />
         <select value={city} onChange={(e) => setCity(e.target.value)} aria-label="Город">
           <option value="">Город: все</option>
           {cities.map((c) => <option key={c}>{c}</option>)}

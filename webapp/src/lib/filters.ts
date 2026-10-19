@@ -4,11 +4,14 @@ export interface Filters {
   /** Типы учреждений, которые сняты с галочки. Пусто = выбраны все. */
   excludedTypes: string[];
   nightLenses: boolean;
+  /** Услуги: если включено несколько — клиника должна оказывать все (И). */
+  lkz: boolean;
+  cataract: boolean;
   /** Регионы и города, снятые с галочки. Пусто = выбраны все. */
   excludedRegions: string[];
   excludedCities: string[];
 }
-export const EMPTY_FILTERS: Filters = { excludedTypes: [], nightLenses: false, excludedRegions: [], excludedCities: [] };
+export const EMPTY_FILTERS: Filters = { excludedTypes: [], nightLenses: false, lkz: false, cataract: false, excludedRegions: [], excludedCities: [] };
 
 export const UNKNOWN_TYPE = "Не указан";
 export const typeOf = (c: Clinic) => c.type.trim() || UNKNOWN_TYPE;
@@ -31,5 +34,5 @@ export function inLocation(c: Clinic, f: Location): boolean {
 
 export function applyFilters(clinics: Clinic[], f: Filters): Clinic[] {
   const off = new Set(f.excludedTypes);
-  return clinics.filter((c) => !off.has(typeOf(c)) && (!f.nightLenses || hasNightLenses(c)) && inLocation(c, f));
+  return clinics.filter((c) => !off.has(typeOf(c)) && (!f.nightLenses || hasNightLenses(c)) && (!f.lkz || c.lkz === "Да") && (!f.cataract || c.cataract === "Да") && inLocation(c, f));
 }

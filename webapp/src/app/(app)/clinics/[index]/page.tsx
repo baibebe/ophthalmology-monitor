@@ -2,8 +2,10 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Fragment } from "react";
+import ClinicLinks from "@/components/ClinicLinks";
 import { useCatalog } from "@/components/useCatalog";
 import { nightLensLabel, typeOf } from "@/lib/filters";
+import { statusLabel, type ServiceStatus } from "@/lib/services";
 
 const decode = (s: string) => {
   try {
@@ -44,12 +46,19 @@ export default function ClinicPage() {
         <Link href="/">Регионы</Link> / <Link href={`/region/${encodeURIComponent(c.region)}`}>{c.region}</Link>
       </div>
       <h1 style={{ margin: "0 0 12px" }}>{c.name}</h1>
+      <div style={{ marginBottom: 12 }}><ClinicLinks clinic={c} labels /></div>
 
       <h2>Основная информация</h2>
       <Info rows={[
         ["Тип учреждения", typeOf(c)], ["Область", c.region], ["Город", c.city], ["Адрес", c.address],
         ["Контакты", c.contacts], ["Услуги", c.services], ["Диагностика", c.diagnostics],
         ["Лечение", c.treatment], ["Операции", c.surgeries], ["Комментарий", c.comment],
+      ]} />
+
+      <h2>Услуги</h2>
+      <Info rows={[
+        ["ЛКЗ (лазерная коррекция зрения)", statusLabel(c.lkz as ServiceStatus)],
+        ["Катаракта", statusLabel(c.cataract as ServiceStatus)],
       ]} />
 
       <h2>Ночные линзы</h2>

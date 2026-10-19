@@ -101,17 +101,33 @@ export function TypeDropdown({ clinics, value, onChange }: Props) {
   );
 }
 
-/** Глобальный фильтр главной: регион, город, тип, ночные линзы. */
+/** Услуги: ночные линзы, ЛКЗ, катаракта. Несколько галочек = клиника оказывает все выбранные. */
+export function ServiceChecks({ value, onChange }: Pick<Props, "value" | "onChange">) {
+  const items = [
+    ["nightLenses", "Ночные линзы"],
+    ["lkz", "ЛКЗ"],
+    ["cataract", "Катаракта"],
+  ] as const;
+  return (
+    <>
+      {items.map(([key, label]) => (
+        <label key={key} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <input type="checkbox" checked={value[key]} onChange={(e) => onChange({ ...value, [key]: e.target.checked })} />
+          {label}
+        </label>
+      ))}
+    </>
+  );
+}
+
+/** Глобальный фильтр главной: регион, город, тип, услуги. */
 export default function FilterBar({ clinics, value, onChange }: Props) {
-  const dirty = value.excludedTypes.length > 0 || value.nightLenses || hasLocationFilter(value);
+  const dirty = value.excludedTypes.length > 0 || value.nightLenses || value.lkz || value.cataract || hasLocationFilter(value);
   return (
     <div className="filters">
       <LocationFilter clinics={clinics} value={value} onChange={onChange} />
       <TypeDropdown clinics={clinics} value={value} onChange={onChange} />
-      <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
-        <input type="checkbox" checked={value.nightLenses} onChange={(e) => onChange({ ...value, nightLenses: e.target.checked })} />
-        Ночные линзы
-      </label>
+      <ServiceChecks value={value} onChange={onChange} />
       {dirty && <button onClick={() => onChange(EMPTY_FILTERS)}>Сбросить</button>}
     </div>
   );
