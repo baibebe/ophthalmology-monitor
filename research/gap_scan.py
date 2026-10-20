@@ -16,13 +16,14 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 API = "https://catalog.api.2gis.com/3.0/items"
-QUERIES = ["офтальмолог", "глазная клиника", "оптика"]
+QUERIES = ["офтальмолог", "глазная клиника", "оптика", "лазерная коррекция зрения", "медицинский центр", "больница"]
 FIELDS = "items.contact_groups,items.rubrics,items.full_address_name,items.address_name,items.adm_div,items.org,items.name_ex"
 EXCLUDED = re.compile(r"astana\s*vision|vision\.kz", re.I)
 EYE = re.compile(r"офтальм|окулист|глаз|зрени|оптик|оптометр|линз|очк", re.I)
@@ -47,14 +48,14 @@ def norm(s: str) -> str:
     return re.sub(r"[^\w]+", " ", s.lower().replace("ё", "е")).strip()
 
 
-def fetch(key: str, q: str) -> dict:
-    params = {"q": q, "key": key, "page_size": 10, "page": 1, "fields": FIELDS, "locale": "ru_KZ"}
+def fetch(key: str, q: str, page: int = 1) -> dict:
+    params = {"q": q, "key": key, "page_size": 10, "page": page, "fields": FIELDS, "locale": "ru_KZ"}
     with urllib.request.urlopen(f"{API}?{urllib.parse.urlencode(params)}", timeout=25) as r:
         return json.loads(r.read().decode("utf-8"))
 
 
 def contacts(item: dict):
-    phones, instagram = [], ""
+    phones, instagram, extra = [], "", {"website": "", "email": "", "whatsapp": "", "telegram": ""}
     for g in item.get("contact_groups", []):
         for c in g.get("contacts", []):
             t, v = c.get("type"), (c.get("value") or c.get("text") or "").strip()
@@ -62,7 +63,9 @@ def contacts(item: dict):
                 phones.append(v)
             elif t == "instagram" and v and not instagram:
                 instagram = v if v.startswith("http") else f"https://instagram.com/{v.strip('@/')}"
-    return sorted(set(phones)), instagram
+            elif t in extra and v and not extra[t]:
+                extra[t] = v
+    return sorted(set(phones)), instagram, extra
 
 
 def kind(rubrics: str, name: str) -> str:
@@ -90,7 +93,7 @@ def main():
     key = load_key()
     existing = json.loads(Path(args.existing).read_text(encoding="utf-8")) if args.existing else []
     known_names = {(norm(c["name"]), norm(c["city"])) for c in existing}
-    known_ids = {m.group(1) for c in existing for m in [re.search(r"/firm/(\d+)", c.get("gis", ""))] if m}
+    known_ids = {i for c in existing for i in re.findall(r"/firm/(\d+)", c.get("gis", ""))}
 
     requests_left = 1 if args.probe else args.max_requests
     used = 0
@@ -104,6 +107,7 @@ def main():
                 log.append(f"ЛИМИТ {requests_left} запросов достигнут на «{q} {city}»")
                 break
             used += 1
+            time.sleep(0.15)
             try:
                 data = fetch(key, f"{q} {city}")
             except Exception as e:  # сетевые/HTTP ошибки не прерывают сбор
@@ -130,7 +134,7 @@ def main():
                 fid = re.sub(r"_.*", "", str(it.get("id", "")))
                 if fid in known_ids:
                     continue
-                phones, instagram = contacts(it)
+                phones, instagram, extra = contacts(it)
                 text = f"{name} {rubrics}"
                 key_ = (norm(name), norm(city))
                 row = rows.get(key_)
@@ -152,6 +156,10 @@ def main():
                     "Катаракта": status(CATARACT, text),
                     "Ссылка Instagram": instagram,
                     "Ссылка 2GIS": f"https://2gis.kz/firm/{fid}" if fid else "",
+                    "Сайт": extra["website"],
+                    "Email": extra["email"],
+                    "WhatsApp": extra["whatsapp"],
+                    "Рубрики 2GIS": rubrics,
                     "Дубль базы": "да" if key_ in known_names else "",
                 }
         else:
