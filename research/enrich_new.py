@@ -73,6 +73,10 @@ def build():
             continue
         orgs.append({"name": r["Название клиники / оптики"], "city": city, "region": r["Регион / Область"], "type": r["Тип учреждения"],
                      "address": r["Адрес"], "phones": "", "gis": r["Ссылка 2GIS"], "in_sheet": False, "sheet_index": "", "rubrics": r["Рубрики 2GIS"]})
+    extra = OUT / "discovered_orgs_clean.json"  # пункты, найденные research/discover_places.py (после ручной чистки)
+    if extra.exists():
+        have = {(norm(o["name"]), norm(o["city"])) for o in orgs}
+        orgs += [o for o in json.loads(extra.read_text(encoding="utf-8")) if (norm(o["name"]), norm(o["city"])) not in have]
     orgs = [o for o in orgs if not EXCLUDED.search(o["name"])]
     (OUT / "new_orgs.json").write_text(json.dumps(orgs, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"целей: {len(orgs)} (из них уже в таблице из OSM: {sum(o['in_sheet'] for o in orgs)})")
