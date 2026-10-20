@@ -120,7 +120,7 @@ for (const rec of recs) {
   if (ex && !withDoctors.has(idx)) {
     for (const d of ex.doctors ?? []) {
       const h = host(d.source_url);
-      const status = /instagram/.test(h) ? "инстаграм" : ex.website && h === host(ex.website) ? "официальный_сайт" : "вторичный_источник";
+      const status = !d.source_url ? "Требует проверки" : /instagram/.test(h) ? "инстаграм" : ex.website && h === host(ex.website) ? "официальный_сайт" : "вторичный_источник";
       appendDoctors.push([idx, org.name, org.city, address, d.name, d.specialty, d.experience, status, d.source_url]);
       stat.doctors++;
     }
