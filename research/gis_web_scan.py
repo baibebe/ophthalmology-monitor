@@ -143,7 +143,9 @@ def main():
                 continue
             if EXCLUDED.search(name + d.get("address_name", "")):
                 continue
-            eye = RUBRIC_EYE.search(rub) or EYE.search(name) or (HOSPITAL.search(name + " " + rub) and re.search(r"офтальм|глаз", name + rub, re.I))
+            # В малых пунктах офтальмолог обычно работает в районной больнице/поликлинике: берём и такие учреждения
+            # (офтальмология подтверждается/опровергается на этапе enrich_new.py, в комментарий пишется статус)
+            eye = RUBRIC_EYE.search(rub) or EYE.search(name) or re.search(r"больниц|поликлиник|врачебн|амбулатор|медицинск|медцентр|диагностическ", name + " " + rub, re.I)
             if not eye:
                 continue
             k = (norm(name), norm(place))
