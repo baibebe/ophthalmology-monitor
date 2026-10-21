@@ -27,7 +27,10 @@ from kz_places import PLACES  # noqa: E402
 
 OUT = ROOT / "outputs"
 UA = {"User-Agent": "Mozilla/5.0 (compatible; ophthalmology-monitor research)"}
-QUERIES = ["офтальмолог", "оптика", "глазная клиника", "лазерная коррекция зрения", "районная больница", "поликлиника", "медицинский центр"]
+QUERIES = ["офтальмолог", "оптика", "глазная клиника", "лазерная коррекция зрения", "медицинский центр", "диагностический центр"]
+# Учреждения, где офтальмолог предусмотрен по профилю (по нескольку страниц выдачи)
+HOSPITAL_QUERIES = ["поликлиника", "городская поликлиника", "районная поликлиника", "больница", "центральная районная больница",
+                    "областная больница", "городская больница", "детская поликлиника", "консультативно-диагностический центр"]
 EYE = re.compile(r"офтальм|окулист|глаз|зрени|оптик|оптометр|линз|очк|окул", re.I)
 RUBRIC_EYE = re.compile(r"офтальм|окулист|оптик|линз|очк|зрени", re.I)
 HOSPITAL = re.compile(r"больниц|поликлиник|медицинск|медцентр|диагностическ", re.I)
@@ -128,12 +131,14 @@ def main():
         al = REGION_SLUG.get(region)
         stems = [norm(x)[: max(4, len(norm(x)) - 1)] for x in [place, *SYNONYMS.get(place, [])]]
         found = {}
-        for q in QUERIES:
-            r = get(f"https://2gis.kz/{al}/search/{urllib.parse.quote(q + ' ' + place)}")
+        jobs = [(q, 1) for q in QUERIES] + [(q, pg) for q in HOSPITAL_QUERIES for pg in (1, 2)]
+        for q, pg in jobs:
+            url = f"https://2gis.kz/{al}/search/{urllib.parse.quote(q + ' ' + place)}" + (f"/page/{pg}" if pg > 1 else "")
+            r = get(url)
             if r is None:
                 continue
             found.update(parse(r.text))
-            time.sleep(0.5)
+            time.sleep(0.4)
         keep = 0
         for fid, d in found.items():
             name = d["name"].strip()
@@ -146,7 +151,7 @@ def main():
             # В малых пунктах офтальмолог обычно работает в районной больнице/поликлинике: берём и такие учреждения
             # (офтальмология подтверждается/опровергается на этапе enrich_new.py, в комментарий пишется статус)
             eye = RUBRIC_EYE.search(rub) or EYE.search(name) or re.search(r"больниц|поликлиник|врачебн|амбулатор|медицинск|медцентр|диагностическ", name + " " + rub, re.I)
-            if not eye:
+            if not eye or re.search(r"лаборатор|кдл|пункт|амбулатор|терапевтическ|стоматолог|скорая|аптек|реабилитац|отделени|морг|санитар", name, re.I):
                 continue
             k = (norm(name), norm(place))
             if fid in known_ids or k in known_names:
@@ -155,7 +160,7 @@ def main():
             known_names.add(k)
             typ = "Оптика" if re.search(r"оптик|очк|линз", name + rub, re.I) and not re.search(r"офтальм|клиник", name, re.I) else                   "Клиника" if re.search(r"глаз|офтальм|окул", name, re.I) else "Больница" if re.search(r"больниц", name, re.I) else                   "Поликлиника" if re.search(r"поликлиник", name, re.I) else "Медцентр"
             result.append({"name": name, "city": place, "region": region, "type": typ, "address": d.get("address_name") or "Нет данных",
-                           "phones": "", "gis": f"https://2gis.kz/{d.get('city_alias') or al}/firm/{fid}", "in_sheet": False, "sheet_index": "", "rubrics": rub})
+                           "presumed": not (RUBRIC_EYE.search(rub) or EYE.search(name)), "phones": "", "gis": f"https://2gis.kz/{d.get('city_alias') or al}/firm/{fid}", "in_sheet": False, "sheet_index": "", "rubrics": rub})
             keep += 1
         added += keep
         empty += not keep

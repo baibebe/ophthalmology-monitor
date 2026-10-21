@@ -82,7 +82,7 @@ function fieldsFor(rec) {
     "2GIS": gis?.url || org.gis || "",
     "ЛКЗ": yesNo(ex?.lkz),
     "Катаракта": yesNo(ex?.cataract),
-    "Коментарий": [`Ресерч ${new Date().toISOString().slice(0, 10)} (2GIS, Tavily, Gemini).`, ex?.comment, `Источники:\n${srcLines.join("\n")}`].filter(Boolean).join(" ").slice(0, 4000),
+    "Коментарий": [org.presumed && !(ex?.ophthalmology) && "Офтальмология не подтверждена источниками: учреждение включено как поликлиника/больница, где офтальмолог предусмотрен по профилю (требует проверки).", `Ресерч ${new Date().toISOString().slice(0, 10)} (2GIS, Tavily, Gemini).`, ex?.comment, `Источники:\n${srcLines.join("\n")}`].filter(Boolean).join(" ").slice(0, 4000),
   };
 }
 

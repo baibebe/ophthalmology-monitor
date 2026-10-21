@@ -393,7 +393,7 @@ def run(limit):
     use_groq = False
     for i, org in enumerate(orgs, 1):
         f = CACHE / f"{slug(org)}.json"
-        if f.exists():
+        if f.exists() and not json.loads(f.read_text(encoding="utf-8")).get("fast"):
             continue
         if limit and done >= limit:
             break
@@ -430,6 +430,23 @@ def run(limit):
     report()
 
 
+def fast():
+    """Быстрый проход без LLM и поиска: карточка 2GIS (телефоны, Instagram, WhatsApp). LLM-ресерч потом дополнит (--run)."""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    orgs = json.loads((OUT / "new_orgs.json").read_text(encoding="utf-8"))
+    n = 0
+    for org in orgs:
+        f = CACHE / f"{slug(org)}.json"
+        if f.exists():
+            continue
+        gis = gis_contacts(org)
+        f.write_text(json.dumps({"org": org, "gis": gis, "sources": [], "extract": None, "fast": True}, ensure_ascii=False, indent=1), encoding="utf-8")
+        n += 1
+        time.sleep(0.4)
+    print(f"быстрый проход: {n} организаций")
+    report()
+
+
 def report():
     recs = [json.loads(p.read_text(encoding="utf-8")) for p in CACHE.glob("*.json")]
     ok = [r for r in recs if r["extract"] and r["extract"]["belongs_to_org"]]
@@ -444,11 +461,14 @@ if __name__ == "__main__":
     ap.add_argument("--build", action="store_true")
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--report", action="store_true")
+    ap.add_argument("--fast", action="store_true")
     ap.add_argument("--limit", type=int, default=0)
     a = ap.parse_args()
     if a.build:
         build()
     if a.run:
         run(a.limit)
+    if a.fast:
+        fast()
     if a.report:
         report()
