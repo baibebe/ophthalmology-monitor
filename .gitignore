@@ -16,3 +16,6 @@ __pycache__/
 
 # Данные каталога клиник
 catalog/web/data.js
+venv/
+*.pyc
+.DS_Store
