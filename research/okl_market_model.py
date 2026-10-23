@@ -45,6 +45,8 @@ PARAMS = {
     "min_share_of_base": 0.40,               # MIN = доля от BASE (покрытие базовых расходов — допущение)
     "min_floor_lenses_month": 4,
     "type_weight": {"chain": 1.0, "clinic": 0.8, "medcenter": 0.5, "optics": 0.4, "other": 0.4},
+    # Наши отгрузки покрывают 70–80% потребности партнёров, остальное партнёры могут брать у конкурентов (по уточнению владельца)
+    "partner_coverage": {"min": 0.80, "base": 0.75, "max": 0.70},  # MIN-сценарий рынка = наибольшее покрытие (наименьший рынок)
     "unknown_clinic_probability": [0.05, 0.10, 0.20],  # доля клиник без отметки, где ОКЛ реально продают (сценарии)
 }
 MACRO = {
@@ -53,7 +55,7 @@ MACRO = {
     "Восточно-Казахстанская область": "Восток", "Область Абай": "Восток",
     "Алматинская область": "Юг", "Жетысуская область": "Юг", "Жамбылская область": "Юг", "Туркестанская область": "Юг", "Кызылординская область": "Юг",
     "Акмолинская область": "Север", "Костанайская область": "Север", "Северо-Казахстанская область": "Север", "Павлодарская область": "Север",
-    "Карагандинская область": "Центр", "Улытауская область": "Центр",
+    "Карагандинская область": "Карагандинская обл.", "Улытауская область": "Улытауская обл.",  # отдельные регионы (по уточнению)
 }
 # Наши клиники AV (в базу клиник не входят) -> область
 AV_REGION = {"Астана": "г. Астана", "Алматы": "г. Алматы", "Оскемен": "Восточно-Казахстанская область", "Павлодар": "Павлодарская область",
@@ -174,7 +176,7 @@ def main():
         first = next((i for i, v in enumerate(m) if v), None)
         if first is not None and N_MONTHS - first >= 3 and k in by_idx:
             obs_idx.append(k)
-            obs.append(sum(m) / (N_MONTHS - first))
+            obs.append(sum(m) / (N_MONTHS - first) / PARAMS["partner_coverage"]["base"])  # полная потребность партнёра
     q10, q50, q90 = np.percentile(obs, [10, 50, 90])
     # Калибровка: BASE = k·S так, чтобы медиана модели по этим партнёрам совпала с медианой факта
     K = float(np.median(obs) / np.median([score(by_idx[i])[0] for i in obs_idx]))
@@ -204,8 +206,11 @@ def main():
             if first is not None:
                 active = N_MONTHS - first
                 ours_month = ours_total / active
-                base, mx = max(base, ours_month), max(mx, max(m), ours_month * 1.3)
-                mn = ours_month  # рынок не меньше того, что мы сами уже поставляем
+                cov = PARAMS["partner_coverage"]
+                # наши отгрузки = 70–80% потребности партнёра; остаток — у конкурентов
+                base = max(base, ours_month / cov["base"])
+                mx = max(mx, max(m) / cov["max"], ours_month / cov["max"], base * 1.3)
+                mn = min(ours_month / cov["min"], base)
         rows.append({
             "idx": c["Индекс"], "clinic": c["Клиника"], "city": c["Город"], "region": clean_region(c["Область"]),
             "type_class": type_class(c), "doctors_eff": d, "city_pop": pop_c, "score": round(s, 3),
@@ -251,6 +256,14 @@ def main():
         extra = unknown.base_m.sum() * 12 * p
         sens.append({"p_unknown_sells_okl": p, "market_base_year": round(tot["base_m"] + extra), "share_pct": round(100 * ours_year / (tot["base_m"] + extra), 1)})
     result["sensitivity_unknown_clinics"] = sens
+    ig_file = ROOT / "outputs" / "okl" / "ig_candidates.csv"
+    if ig_file.exists():
+        ig_ids = set(pd.read_csv(ig_file, dtype=str)["idx"])
+        ig = unknown[unknown.idx.astype(str).isin(ig_ids)]
+        extra_ig = ig.base_m.sum() * 12
+        result["sensitivity_instagram_candidates"] = {"candidates_in_model": int(len(ig)), "extra_market_base_year": round(extra_ig),
+                                                       "market_base_year": round(tot["base_m"] + extra_ig),
+                                                       "share_pct": round(100 * ours_year / (tot["base_m"] + extra_ig), 1)}
 
     # ───── регионы ─────
     def agg(col):
@@ -336,6 +349,8 @@ def write_report(res, reg, mac, market, unknown, own, part):
     reg_t = md_table(reg.head(10), {"_index": "Область", "clinics": "Клиник", "base_y": "BASE, линз/год", "ours_y": "Наши, линз/год", "share_pct": "Доля, %"})
     white = reg[(reg.clinics == 0)]
     weak = reg[(reg.population > 600000) & (reg.share_pct < 5)].sort_values("population", ascending=False)
+    igs = res.get("sensitivity_instagram_candidates")
+    ig_line = (f"Подтверждённых новых ОКЛ-клиник проход не дал (проверка постов вручную не прошла). Если бы **все {igs['candidates_in_model']}** кандидатов оказались реальными: рынок BASE {igs['market_base_year']:,} линз/год, наша доля **{igs['share_pct']} %** (нижняя граница по этому фактору)." if igs else "Кандидатов Instagram нет.")
     sens = "\n".join(f"| {s['p_unknown_sells_okl']:.0%} | {s['market_base_year']:,} | {s['share_pct']} |".replace(",", " ") for s in res["sensitivity_unknown_clinics"])
     md = f"""# Оценка рынка ночных линз (ОКЛ) в Казахстане и доля компании
 
@@ -363,6 +378,9 @@ def write_report(res, reg, mac, market, unknown, own, part):
 
 > **Как читать.** Рынок посчитан только по клиникам, где ОКЛ **подтверждены** ({res['known_okl_clinics']} шт. в базе + 7 наших AV). Конкуренты, у которых мы пока не нашли признаков ОКЛ, в знаменатель не вошли, поэтому реальная доля, скорее всего, **ниже** показанной — это верхняя оценка. Чувствительность ниже.
 
+### Если подтвердятся кандидаты из поиска по Instagram (непроверенные)
+{ig_line}
+
 ### Чувствительность: если часть клиник без отметки ({res['unknown_status_eye_clinics']} глазных клиник/оптик/центров) тоже продаёт ОКЛ
 | Доля таких клиник | Рынок BASE, линз/год | Наша доля, % |
 |---|---|---|
@@ -389,7 +407,9 @@ def write_report(res, reg, mac, market, unknown, own, part):
 - BASE = K·S, где K={res['observed_anchors_lenses_per_month']['calibration_K']} подобран так, чтобы медиана модели совпала с медианой **наблюдаемых** среднемесячных отгрузок партнёрам ({res['observed_anchors_lenses_per_month']['partners_in_calibration']} партнёров с ≥3 мес. истории; P10–P90 факта: {res['observed_anchors_lenses_per_month']['p10']}–{res['observed_anchors_lenses_per_month']['p90']} линз/мес.); для партнёров не ниже наших фактических отгрузок. Собственные клиники AV в калибровку не входят.
 - MAX = врачей × {p['new_fittings_per_doctor_month']} подборов/мес. × {p['lenses_per_fitting']} линзы, не более {p['max_cap_per_clinic_month']}/мес.; MIN = {p['min_share_of_base']:.0%} от BASE, не менее {p['min_floor_lenses_month']}.
 - Население малых городов (не областных центров) принято {p['default_small_city_pop']:,} чел.; число врачей берётся из листа «Врачи», иначе 1.
-- **Важное ограничение BASE:** якоря — наши же отгрузки; партнёры могут закупать ещё и у других поставщиков, а наша доля внутри партнёра не известна.
+- **Закупки партнёров:** по уточнению владельца наши отгрузки покрывают 70–80 % их потребности (BASE — 75 %, MIN — 80 %, MAX — 70 %), остальное партнёры могут брать у конкурентов. Потребность партнёра = наши отгрузки / покрытие; калибровка K сделана по этой полной потребности.
+- Единица учёта: 1 линза = 1 штука; пациенту нужно 2 штуки (по уточнению). Нагрузка врача: 12 новых подборов/мес. (~3 в неделю) — ориентир для MAX.
+- Карагандинская и Улытауская области — отдельные регионы.
 
 ## 6. Чего не хватает (факторы с весом 0 — данных в проекте нет)
 Доходы населения и социальный уровень; статистика детской миопии по регионам; подписчики и ER в Instagram, рейтинг и отзывы 2GIS/Google; налоговые отчисления и обороты (PK.kz / Adata / DFO). Модель готова их принять (веса в `PARAMS['weights']`).
