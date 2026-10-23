@@ -1,6 +1,6 @@
 import "server-only";
 import { readSheet } from "./sheets";
-import { isExcluded, parseNumber } from "./normalize";
+import { canonicalCity, isExcluded, parseNumber } from "./normalize";
 import { findUrl, resolveStatus, safeUrl } from "./services";
 import type { Clinic, Dataset, Doctor, PopulationRow } from "./types";
 
@@ -17,7 +17,7 @@ const toClinic = (r: Row): Clinic => ({
   index: pick(r, "Индекс"),
   name: pick(r, "Клиника"),
   region: pick(r, "Область"),
-  city: pick(r, "Город"),
+  city: canonicalCity(pick(r, "Город")),
   address: pick(r, "Адрес"),
   type: pick(r, "Тип учреждения"),
   contacts: pick(r, "Контакты"),
@@ -44,7 +44,7 @@ const toClinic = (r: Row): Clinic => ({
 const toDoctor = (r: Row): Doctor => ({
   clinicIndex: pick(r, "Индекс клиники"),
   clinic: pick(r, "Клиника"),
-  city: pick(r, "Город"),
+  city: canonicalCity(pick(r, "Город")),
   address: pick(r, "Адрес"),
   name: pick(r, "Врач"),
   specialty: pick(r, "Специальность"),

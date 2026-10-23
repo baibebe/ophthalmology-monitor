@@ -20,3 +20,15 @@ export function parseNumber(value: string): number {
 export function isExcluded(...values: string[]): boolean {
   return values.some((v) => /astana\s*vision|vision\.kz/i.test(v));
 }
+
+const CITY_ALIASES: Record<string, string> = {
+  "капчагай": "Конаев",
+  "капшагай": "Конаев",
+  "нур-султан": "Астана",
+  "нурсултан": "Астана",
+};
+
+/** Актуальное название города (Капчагай → Конаев, Нур-Султан → Астана). */
+export function canonicalCity(city: string): string {
+  return CITY_ALIASES[city.trim().toLowerCase().replace(/ё/g, "е")] ?? city;
+}
