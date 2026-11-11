@@ -55,8 +55,7 @@ def targets(rows):
     for r in rows:
         if EXCLUDED.search(r["Клиника"]):
             continue
-        status = r["Ночные линзы"].strip()
-        if not status or (is_yes(r) and not (r["Бренд"].strip() and r["Цена ночных линз"].strip() and r["Срок доставки"].strip())):
+        if not r["Ночные линзы"].strip():  # только неизвестные по ОКЛ
             out.append(r)
     return out
 
@@ -213,32 +212,72 @@ delivery — срок изготовления/доставки ночных л�
 {body}"""
 
 
+MODELS = [MODEL, "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+
+
+class QuotaExhausted(RuntimeError):
+    pass
+
+
 class Gemini:
-    def __init__(self):
+    """Перебор пар ключ × модель. Суточная квота (PerDay) выключает пару до конца запуска;
+    перегрузка (503) и поминутный лимит — пауза и следующая пара."""
+
+    def __init__(self, models=None):
         env = dotenv_values(ROOT / ".env")
         self.keys = [v for k, v in sorted(env.items()) if k.startswith("GEMINI_API_KEY") and v]
+        self.pairs = [(k, m) for m in (models or MODELS) for k in range(len(self.keys))]
+        self.dead: set = set()
         self.i = 0
         self.lock = threading.Lock()
+        self.used: dict = {}
 
-    def call(self, text):
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
+    def call(self, text, schema=None):
         payload = {"contents": [{"role": "user", "parts": [{"text": text}]}],
-                   "generationConfig": {"temperature": 0, "responseMimeType": "application/json", "responseSchema": SCHEMA}}
-        failures = 0
-        while failures < len(self.keys) * 4:
+                   "generationConfig": {"temperature": 0, "responseMimeType": "application/json", "responseSchema": schema or SCHEMA}}
+        soft = 0
+        while True:
             with self.lock:
-                key = self.keys[self.i % len(self.keys)]
+                live = [p for p in self.pairs if p not in self.dead]
+                if not live:
+                    raise QuotaExhausted("суточные квоты всех ключей и моделей Gemini исчерпаны")
+                k, model = live[self.i % len(live)]
                 self.i += 1
-            resp = requests.post(url, headers={"x-goog-api-key": key}, json=payload, timeout=120)
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            try:
+                resp = requests.post(url, headers={"x-goog-api-key": self.keys[k]}, json=payload, timeout=300)
+            except requests.RequestException:
+                soft += 1
+                time.sleep(5)
+                continue
             if resp.status_code == 200:
-                parts = resp.json()["candidates"][0]["content"]["parts"]
-                return json.loads("".join(p.get("text", "") for p in parts))
+                try:
+                    parts = resp.json()["candidates"][0]["content"]["parts"]
+                    out = json.loads("".join(p.get("text", "") for p in parts))
+                except (KeyError, IndexError, ValueError):
+                    soft += 1
+                    if soft > 12:
+                        raise RuntimeError("Gemini: повторяющийся некорректный ответ")
+                    continue
+                with self.lock:
+                    self.used[model] = self.used.get(model, 0) + 1
+                return out
+            body = resp.text
+            if resp.status_code == 429 and "PerDay" in body:
+                with self.lock:
+                    self.dead.add((k, model))
+                continue
+            if resp.status_code == 404:
+                with self.lock:
+                    self.dead |= {p for p in self.pairs if p[1] == model}
+                continue
             if resp.status_code in (429, 500, 503):
-                failures += 1
-                time.sleep(4)
+                soft += 1
+                if soft > 40:
+                    raise RuntimeError(f"Gemini: временные ошибки ({resp.status_code})")
+                time.sleep(min(30, 3 * soft))
                 continue
             raise RuntimeError(f"Gemini HTTP {resp.status_code}")
-        raise RuntimeError("Gemini: лимиты всех ключей")
 
 
 def run_extract(limit, workers):
