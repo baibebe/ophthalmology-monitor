@@ -66,7 +66,38 @@ def city_list(rows, only):
     return [c for c in cities if not only or c in only], count
 
 
-def build_queries(rows, only, national):
+SUPPLIERS = ["MoonLens moonlens.info где подобрать Казахстан клиники", "OK Vision Казахстан ортокератология клиники партнёры",
+             "Avilens ночные линзы клиники партнёры Казахстан", "night_lenses.kz Paragon ночные линзы Казахстан", "medinn vision lab ночные линзы клиники",
+             "лаборатория ночных линз Казахстан изготовление для клиник", "ортокератологические линзы дистрибьютор Казахстан официальный представитель",
+             "Emerald ортокератологические линзы Казахстан клиники", "DreamLens Казахстан клиники", "ночные линзы обучение врачей Казахстан сертификат ортокератолог"]
+
+
+def deep_queries(rows, only):
+    """Третий проход: каталоги с услугой ОКЛ, врачи-ортокератологи, поставщики, Казахстан без города."""
+    cities, count = city_list(rows, only)
+    qs = []
+    for c in cities:
+        if count[c] < 5 and not only:
+            continue
+        qs += [{"q": f"ортокератология подбор ночных линз {c} цена", "city": c, "domains": ["idoctor.kz", "103.kz", "doq.kz", "ydoc.kz", "medelement.com", "doctor.kz"]},
+               {"q": f"ночные линзы {c}", "city": c, "domains": ["zoon.kz", "2gis.kz", "spr.kz", "orgpage.kz"]},
+               {"q": f"врач ортокератолог {c} ночные линзы приём", "city": c}]
+    qs += [{"q": q, "city": ""} for q in SUPPLIERS]
+    # организации без города из прошлых проходов: найти город и адрес
+    foreign = re.compile(r"\.uz|\.ru\b|8\(343\)|klinika100|sihat|saif|aniskevich|не указан", re.I)
+    path = OUT / "new_orgs.csv"
+    if path.exists() and not only:
+        for r in csv.DictReader(open(path, encoding="utf-8-sig")):
+            if r["city"].strip() or foreign.search(" ".join(r.values())) or not r["org"].strip():
+                continue
+            ig = handle(r["instagram"])
+            qs.append({"q": f'{r["org"]} {("@" + ig) if ig else ""} ночные линзы адрес город Казахстан'.strip(), "city": ""})
+    return qs
+
+
+def build_queries(rows, only, national, deep=False):
+    if deep:
+        return deep_queries(rows, only)
     cities, count = city_list(rows, only)
     qs = []
     for c in cities:
@@ -94,9 +125,9 @@ def windows(text, radius=1500, limit=12000):
     return "\n[...]\n".join(text[a:b] for a, b in spans)[:limit]
 
 
-def run_search(rows, only, national, limit):
+def run_search(rows, only, national, limit, deep=False):
     SEARCH.mkdir(parents=True, exist_ok=True)
-    qs = [q for q in build_queries(rows, only, national) if not (SEARCH / f'{key(q["q"] + str(q.get("domains")))}.json').exists()]
+    qs = [q for q in build_queries(rows, only, national, deep) if not (SEARCH / f'{key(q["q"] + str(q.get("domains")))}.json').exists()]
     if limit:
         qs = qs[:limit]
     print(f"Запросов к выполнению: {len(qs)}", flush=True)
@@ -437,7 +468,7 @@ def run_match(snap, only_cities):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    for flag in ("search", "sites", "extract", "match", "national"):
+    for flag in ("search", "sites", "extract", "match", "national", "deep"):
         ap.add_argument(f"--{flag}", action="store_true")
     ap.add_argument("--cities", default="")
     ap.add_argument("--limit", type=int, default=0)
@@ -445,7 +476,7 @@ if __name__ == "__main__":
     only = {c.strip() for c in a.cities.split(",") if c.strip()}
     snap = snapshot()
     if a.search:
-        run_search(snap["clinics"], only, a.national, a.limit)
+        run_search(snap["clinics"], only, a.national, a.limit, a.deep)
     if a.sites:
         run_sites(snap, {r["Индекс"] for r in snap["clinics"] if (not only or r["Город"] in only)} & unknown_idx(snap))
     if a.extract:
